@@ -774,17 +774,50 @@
             border-color: #0984e3;
         }
     </style>
-</head>
+<script>
+const appMemory = new Map();
+const testStorage = {
+  getItem(k) { return appMemory.has(k) ? appMemory.get(k) : k.startsWith('animes_temporada_') ? '[]' : null; },
+  setItem(k,v) { appMemory.set(k,v); }
+};
+</script>
+<style>
+.test-dialog { position:fixed;inset:0;margin:auto;box-sizing:border-box;background:#1a1a1a;color:#eee;border:1px solid #555;border-radius:14px;width:min(850px,92vw);height:fit-content;max-height:88vh;padding:18px;overflow:auto; }
+.test-dialog::backdrop { background:#000a; }
+.test-rows { max-height:45vh;overflow:auto;margin:12px 0; }
+.test-card { padding:12px;margin:10px 0;background:#222;border:1px solid #393939;border-radius:10px; }
+.test-fields { display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px; }
+.test-fields label { font-size:11px;color:#ccc;display:flex;flex-direction:column;gap:4px; }
+.test-dialog input,.test-dialog select { background:#111;color:#eee;border:1px solid #555;border-radius:6px;padding:7px;min-width:0; }
+.test-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0; }
+.test-anime-card { display:flex;align-items:flex-start;gap:14px; }
+.test-cover { flex:0 0 120px;width:120px;aspect-ratio:8/5;display:grid;place-items:center;background:#151515;border-radius:8px;overflow:hidden;color:#aaa;font-size:12px; }
+.test-cover img { grid-area:1/1;width:100%;height:100%;object-fit:contain; }
+.test-cover span { grid-area:1/1; }
+.test-anime-details { flex:1;min-width:0; }
+.test-continuation { display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px; }
+.test-fields :disabled { opacity:.5;cursor:not-allowed; }
+.cover-list { max-height:52vh;overflow:auto; }
+.cover-dialog a { color:#a9cfff; }
+.cover-dialog input[type="file"] { max-width:100%; }
+.cover-dialog .test-card:focus { outline:2px solid #6c5ce7; }
+.anime-card.anime-concluido { border:2px solid #00b894;background:#17352c;box-shadow:0 0 0 1px #00b89455; }
+.concluido-badge { display:inline-block;color:#8cf2ca;font-size:12px;font-weight:700;margin-top:4px; }
+.concluido-opcao { flex:1 1 100%;display:flex;justify-content:flex-start;align-items:center;gap:6px;color:#8cf2ca; }
+.form .concluido-opcao input[type="checkbox"] { flex:0 0 auto;width:16px;height:16px;margin:0;padding:0; }
+.concluido-opcao[hidden] { display:none; }
+@media (max-width:520px) { .test-anime-card { flex-direction:column; } .test-cover { flex-basis:auto; } .test-anime-details { width:100%; } }
+</style></head>
 <body>
 
     <div id="toast" class="toast"></div>
 
     <div class="header">
         <h1>📺 Minha Temporada</h1>
-        <div class="header-actions">
+        <div class="header-actions"><span style="color:#fdcb6e">Organizador de Animes</span>
             <button class="btn btn-primary" onclick="abrirFormulario()">➕ Adicionar</button>
             <button class="btn btn-warning" onclick="novaTemporada()">🔄 Nova Temporada</button>
-            <button class="btn btn-sync" id="syncBtn" onclick="sincronizarFirebase()">
+            <button class="btn btn-sync" id="syncBtn" onclick="CloudAnime.refresh()">
                 <span class="sync-spinner">⟳</span> ☁️ Sincronizar
             </button>
             <button class="btn btn-export" onclick="exportarDados()">💾 Exportar</button>
@@ -840,6 +873,7 @@
                 <img id="previewImg-chuauzyn" class="preview-img" src="https://via.placeholder.com/60x85/222/666?text=Preview" alt="Preview" />
             </div>
 
+            <label class="concluido-opcao" id="concluidoLabel-chuauzyn" hidden><input type="checkbox" id="inputConcluido-chuauzyn" /> Concluído</label>
             <input type="hidden" id="editIndex-chuauzyn" value="-1" />
 
             <button class="btn btn-success" onclick="salvarAnime('chuauzyn')">💾 Salvar</button>
@@ -905,6 +939,7 @@
                 <img id="previewImg-aika" class="preview-img" src="https://via.placeholder.com/60x85/222/666?text=Preview" alt="Preview" />
             </div>
 
+            <label class="concluido-opcao" id="concluidoLabel-aika" hidden><input type="checkbox" id="inputConcluido-aika" /> Concluído</label>
             <input type="hidden" id="editIndex-aika" value="-1" />
 
             <button class="btn btn-success" onclick="salvarAnime('aika')">💾 Salvar</button>
@@ -936,41 +971,7 @@
         </div>
     </div>
 
-    <script type="module">
-        // ============================================================
-        // FIREBASE CONFIGURAÇÃO
-        // ============================================================
-        import { initializeApp } from "firebase/app";
-        import { 
-            getFirestore, 
-            doc, 
-            getDoc, 
-            setDoc,
-            updateDoc,
-            onSnapshot
-        } from "firebase/firestore";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDYDyAC3bSkrusH_QzW8ENuXy4K_E7oUxA",
-            authDomain: "lista-temporada-de-animes.firebaseapp.com",
-            projectId: "lista-temporada-de-animes",
-            storageBucket: "lista-temporada-de-animes.firebasestorage.app",
-            messagingSenderId: "1049980757334",
-            appId: "1:1049980757334:web:eeae24202eac42065ca2f7"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-
-        window.db = db;
-        window.doc = doc;
-        window.getDoc = getDoc;
-        window.setDoc = setDoc;
-        window.updateDoc = updateDoc;
-        window.onSnapshot = onSnapshot;
-
-        console.log('🔥 Firebase inicializado!');
-    </script>
+    
 
     <script>
         // ============================================================
@@ -1013,7 +1014,7 @@
         let isSyncing = false;
         let isOnline = navigator.onLine;
         let isUpdatingFromFirebase = false;
-        let lastSyncTime = localStorage.getItem('lastSyncTime') || 'nunca';
+        let lastSyncTime = testStorage.getItem('lastSyncTime') || 'nunca';
 
         // ============================================================
         // TOAST
@@ -1061,7 +1062,7 @@
         // ============================================================
         function carregarDados() {
             usuarios.forEach(user => {
-                const raw = localStorage.getItem(`animes_temporada_${user}`);
+                const raw = testStorage.getItem(`animes_temporada_${user}`);
                 if (raw) {
                     try { 
                         dados[user] = JSON.parse(raw); 
@@ -1093,7 +1094,7 @@
         }
 
         function salvarDados(user) {
-            localStorage.setItem(`animes_temporada_${user}`, JSON.stringify(dados[user]));
+            testStorage.setItem(`animes_temporada_${user}`, JSON.stringify(dados[user]));
         }
 
         function salvarTodosDados() {
@@ -1172,7 +1173,7 @@
 
                 const now = new Date().toLocaleString('pt-BR');
                 lastSyncTime = now;
-                localStorage.setItem('lastSyncTime', now);
+                testStorage.setItem('lastSyncTime', now);
                 updateSyncStatus('online', `Última sincronização: ${now}`);
                 showToast('✅ Sincronizado com sucesso!', 'success');
                 
@@ -1219,7 +1220,7 @@
                                     
                                     const now = new Date().toLocaleString('pt-BR');
                                     lastSyncTime = now;
-                                    localStorage.setItem('lastSyncTime', now);
+                                    testStorage.setItem('lastSyncTime', now);
                                     updateSyncStatus('online', `Última sincronização: ${now}`);
                                     
                                     if (!document.hidden) {
@@ -1407,7 +1408,7 @@
 
                 lista.forEach(anime => {
                     const card = document.createElement('div');
-                    card.className = 'anime-card';
+                    card.className = anime.concluido ? 'anime-card anime-concluido' : 'anime-card';
 
                     const img = document.createElement('img');
                     img.className = 'anime-cover';
@@ -1445,6 +1446,12 @@
                     details.appendChild(dataEl);
                     details.appendChild(streamingEl);
                     info.appendChild(nomeEl);
+                    if (anime.concluido) {
+                        const badge = document.createElement('span');
+                        badge.className = 'concluido-badge';
+                        badge.textContent = '✓ Concluído';
+                        info.appendChild(badge);
+                    }
                     info.appendChild(details);
 
                     const actions = document.createElement('div');
@@ -1652,6 +1659,8 @@
             const form = document.getElementById(`form-${user}`);
             if (!form) return;
             document.getElementById(`editIndex-${user}`).value = -1;
+            document.getElementById(`inputConcluido-${user}`).checked = false;
+            document.getElementById(`concluidoLabel-${user}`).hidden = true;
             document.getElementById(`inputNome-${user}`).value = '';
             document.getElementById(`inputData-${user}`).value = '';
             document.getElementById(`inputStreaming-${user}`).value = 'Crunchyroll';
@@ -1666,6 +1675,8 @@
             const form = document.getElementById(`form-${user}`);
             if (!form) return;
             document.getElementById(`editIndex-${user}`).value = index;
+            document.getElementById(`inputConcluido-${user}`).checked = Boolean(anime.concluido);
+            document.getElementById(`concluidoLabel-${user}`).hidden = false;
             document.getElementById(`inputNome-${user}`).value = anime.nome || '';
             document.getElementById(`inputData-${user}`).value = anime.data !== 'continua' ? anime.data : '';
             document.getElementById(`inputStreaming-${user}`).value = anime.streaming || 'Desconhecido';
@@ -1701,22 +1712,15 @@
 
             imagem = validarImagem(imagem);
 
-            const anime = { nome, data, streaming, dia, imagem };
+            const anime = { ...(editIndex >= 0 ? dados[user][editIndex] : {}), nome, data, streaming, dia, imagem, concluido: document.getElementById(`inputConcluido-${user}`).checked };
 
-            if (editIndex >= 0 && editIndex < dados[user].length) {
-                dados[user][editIndex] = anime;
-                showToast('✏️ Anime atualizado!', 'success');
-            } else {
-                dados[user].push(anime);
-                showToast('➕ Anime adicionado!', 'success');
-            }
-
-            salvarDados(user);
-            renderizarLista(user);
-            renderizarCronograma(user);
-            fecharFormulario(user);
-            
-            await enviarParaFirebase(user);
+            const next = JSON.parse(JSON.stringify(dados[user]));
+            if (editIndex >= 0 && editIndex < next.length) next[editIndex] = anime;
+            else next.push(anime);
+            try { await CloudAnime.saveActive(user, next); }
+            catch (e) { alert('Não foi possível salvar: ' + e.message); return; }
+            dados[user] = next; salvarDados(user); renderizarLista(user); renderizarCronograma(user);
+            fecharFormulario(user); showToast('Anime salvo no Firebase!', 'success');
         }
 
         function editarAnime(user, index) {
@@ -1728,13 +1732,11 @@
         async function removerAnime(user, index) {
             if (index < 0 || index >= dados[user].length) return;
             if (confirm(`Remover "${dados[user][index].nome}" da lista?`)) {
-                dados[user].splice(index, 1);
-                salvarDados(user);
-                renderizarLista(user);
-                renderizarCronograma(user);
-                showToast('🗑️ Anime removido!', 'info');
-                
-                await enviarParaFirebase(user);
+                const next = JSON.parse(JSON.stringify(dados[user])); next.splice(index, 1);
+                try { await CloudAnime.saveActive(user, next); }
+                catch (e) { alert('Não foi possível remover: ' + e.message); return; }
+                dados[user] = next; salvarDados(user); renderizarLista(user); renderizarCronograma(user);
+                showToast('Anime removido.', 'info');
             }
         }
 
@@ -1746,7 +1748,7 @@
                 renderizarCronograma(usuarioAtual);
                 showToast('🔄 Nova temporada iniciada!', 'info');
                 
-                enviarParaFirebase(usuarioAtual);
+                // Firebase desativado.
             }
         }
 
@@ -1786,15 +1788,15 @@
         // ============================================================
         window.addEventListener('online', () => {
             isOnline = true;
-            updateSyncStatus('online');
-            showToast('🌐 Conectado à internet!', 'success');
-            setTimeout(() => sincronizarFirebase(), 1000);
+            updateSyncStatus('offline', 'Verifique a conexão com o Firebase.');
+            showToast('Conexão com a internet disponível.', 'info');
+            // Sem sincronização nesta versão.
         });
 
         window.addEventListener('offline', () => {
             isOnline = false;
-            updateSyncStatus('offline');
-            showToast('📡 Offline - alterações serão sincronizadas quando voltar', 'info');
+            updateSyncStatus('offline', 'Verifique a conexão com o Firebase.');
+            showToast('Sem internet. Não será possível salvar no Firebase até a conexão voltar.', 'info');
         });
 
         // ============================================================
@@ -1802,10 +1804,7 @@
         // ============================================================
         carregarDados();
 
-        setTimeout(() => {
-            setupFirebaseListener();
-            setTimeout(() => sincronizarFirebase(), 2000);
-        }, 500);
+        updateSyncStatus("offline", "Aguardando login");
 
         // Event listeners para Enter
         usuarios.forEach(user => {
@@ -1858,5 +1857,14 @@
         window.sincronizarFirebase = sincronizarFirebase;
     </script>
 
-</body>
+<div id="authGate" style="position:fixed;inset:0;z-index:99999;background:#101010;display:grid;place-items:center;padding:16px">
+  <form id="authForm" style="width:min(360px,95vw);display:grid;gap:12px;background:#222;padding:24px;border-radius:14px">
+    <h2>Entrar no Organizador</h2>
+    <label>E-mail <input id="authEmail" type="email" autocomplete="username" required style="width:100%;padding:10px"></label>
+    <label>Senha <input id="authPassword" type="password" autocomplete="current-password" required style="width:100%;padding:10px"></label>
+    <button class="btn btn-primary" type="submit">Entrar</button>
+    <p id="authMessage" role="status">Carregando conexão segura…</p>
+  </form>
+</div>
+<script src="excel.js"></script><script src="capas.js"></script><script src="historico.js"></script><script type="module" src="cloud.js"></script></body>
 </html>
